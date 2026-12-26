@@ -1,9 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import {
-  DiscoverMovieResultItem,
-  DiscoverTvShowResultItem,
-} from '@cinemacove/tmdb-client/v3';
 import type { FavoriteItem, RatingItem, WatchlistItem } from '@cinemacove/trakt-client';
 import { DiscoverFilters, SortBy, TmdbService } from '../shared/infrastructure/tmdb/tmdb.service';
 import { TraktService } from '../shared/infrastructure/trakt/trakt.service';
@@ -132,7 +128,7 @@ export class StremioService {
         : await this.tmdbService.resolveTvShowGenreIds(genreName)
       : undefined;
 
-    const results: (DiscoverMovieResultItem | DiscoverTvShowResultItem)[] =
+    const results =
       type === 'movie'
         ? (await this.tmdbService.discoverMovies(lang, page, sort, genreId, search, filters)).results
         : (await this.tmdbService.discoverTvShows(lang, page, sort, genreId, search, filters)).results;
@@ -202,14 +198,14 @@ export class StremioService {
                 .map((actor) => actor.name);
 
               const meta: StremioMeta = {
-                id: `${details.externalIds || 'tmdb:' + details.id}`,
+                id: details.externalIds?.imdbId || `tmdb:${details.id}`,
                 type: stremioType,
                 name: details.name,
                 poster: item.posterPath
                   ? `https://image.tmdb.org/t/p/w500${details.posterPath}`
                   : undefined,
                 description: details.overview,
-                imdbId: details.externalIds!.imdbId,
+                imdbId: details.externalIds?.imdbId,
                 genres: details.genres.map((g) => g.name),
                 releaseInfo: `${details.firstAirDate?.slice(0, 4)}-${details.lastAirDate?.slice(0, 4)}`,
                 director: directors,
