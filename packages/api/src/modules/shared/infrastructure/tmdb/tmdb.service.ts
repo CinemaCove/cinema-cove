@@ -9,18 +9,23 @@ import {
   AccountWatchlistMovieResultItem,
   AccountWatchlistTvShowResultItem,
   ConfigurationLanguage,
-  DiscoverMovieResultItem,
-  DiscoverTvShowResultItem,
-  ListDetailsResult,
-  MovieDetailsWithAppends,
   MovieExternalIdsResult,
   PaginatedResult,
   TmdbClient,
-  TvShowDetailsWithAppend,
   TvShowExternalIdsResult,
 } from '@cinemacove/tmdb-client/v3';
 
 import { CacheService } from '../../domain/services/cache.service';
+import {
+  DiscoverPageSummary,
+  ListPageSummary,
+  MovieSummary,
+  summariseDiscoverPage,
+  summariseListPage,
+  summariseMovie,
+  summariseTvShow,
+  TvShowSummary,
+} from './tmdb-summaries';
 
 export type TmdbAccountListItem =
   | AccountWatchlistMovieResultItem
@@ -133,14 +138,14 @@ export class TmdbService {
     genreId?: number,
     search?: string,
     filters: DiscoverFilters = {},
-  ): Promise<PaginatedResult<DiscoverMovieResultItem>> {
+  ): Promise<DiscoverPageSummary> {
     const tmdbSort = sortBy === 'release_date.desc' ? 'primary_release_date.desc' : sortBy;
     const voteCountFloor = filters.minVoteCount ?? (sortBy === 'vote_average.desc' ? 300 : undefined);
     const key = `discover:movie:${language ?? 'all'}:${page}:${tmdbSort}:${genreId ?? 'none'}:${search ?? 'none'}:${JSON.stringify(filters)}`;
     return await this.cache.getOrSet(
       key,
-      () =>
-        this.client.discover.searchMovies({
+      async () =>
+        summariseDiscoverPage(await this.client.discover.searchMovies({
           ...(language ? { withOriginalLanguage: language } : {}),
           sortBy: tmdbSort,
           page,
@@ -151,7 +156,7 @@ export class TmdbService {
           ...(filters.releaseDateTo !== undefined ? { 'primaryReleaseDate.lte': `${filters.releaseDateTo}-12-31` } : {}),
           ...(genreId !== undefined ? { withGenres: String(genreId) } : {}),
           ...(search !== undefined ? { withTextQuery: search } : {}),
-        } as any),
+        } as any)),
       this.shortCacheTtl,
     );
   }
@@ -163,14 +168,14 @@ export class TmdbService {
     genreId?: number,
     search?: string,
     filters: DiscoverFilters = {},
-  ): Promise<PaginatedResult<DiscoverTvShowResultItem>> {
+  ): Promise<DiscoverPageSummary> {
     const tmdbSort = sortBy === 'release_date.desc' ? 'first_air_date.desc' : sortBy;
     const voteCountFloor = filters.minVoteCount ?? (sortBy === 'vote_average.desc' ? 100 : undefined);
     const key = `discover:tv:${language ?? 'all'}:${page}:${tmdbSort}:${genreId ?? 'none'}:${search ?? 'none'}:${JSON.stringify(filters)}`;
     return await this.cache.getOrSet(
       key,
-      () =>
-        this.client.discover.searchTvShows({
+      async () =>
+        summariseDiscoverPage(await this.client.discover.searchTvShows({
           ...(language ? { withOriginalLanguage: language } : {}),
           sortBy: tmdbSort,
           page,
@@ -181,7 +186,7 @@ export class TmdbService {
           ...(filters.releaseDateTo !== undefined ? { 'firstAirDate.lte': `${filters.releaseDateTo}-12-31` } : {}),
           ...(genreId !== undefined ? { withGenres: String(genreId) } : {}),
           ...(search !== undefined ? { withTextQuery: search } : {}),
-        } as any),
+        } as any)),
       this.shortCacheTtl,
     );
   }
@@ -202,22 +207,27 @@ export class TmdbService {
     );
   }
 
-  public async getMovieDetails(movieId: number): Promise<MovieDetailsWithAppends> {
+  public async getMovieDetails(movieId: number): Promise<MovieSummary> {
     return await this.cache.getOrSet(
       `movie:${movieId}:details`,
-      () => this.client.movie.getDetails(movieId, { appendToResponse: ['credits', 'videos'] }),
+      async () =>
+        summariseMovie(
+          await this.client.movie.getDetails(movieId, { appendToResponse: ['credits', 'videos'] }),
+        ),
       this.shortCacheTtl,
     );
   }
 
-  public async getTvShowDetails(tvShowId: number): Promise<TvShowDetailsWithAppend> {
+  public async getTvShowDetails(tvShowId: number): Promise<TvShowSummary> {
     return await this.cache.getOrSet(
       `tv-show:${tvShowId}:details`,
-      () =>
-        this.client.tvShow.getDetails(tvShowId, {
-          appendToResponse: ['external_ids', 'credits', 'videos'],
-          language: 'en-US',
-        }),
+      async () =>
+        summariseTvShow(
+          await this.client.tvShow.getDetails(tvShowId, {
+            appendToResponse: ['external_ids', 'credits', 'videos'],
+            language: 'en-US',
+          }),
+        ),
       this.shortCacheTtl,
     );
   }
@@ -275,10 +285,10 @@ export class TmdbService {
     return this.client.account.getCustomLists(accountId, { sessionId, page }) as Promise<PaginatedResult<{ id: number; name: string; description: string; itemCount: number }>>;
   }
 
-  async getCustomListItems(listId: string, page: number = 1): Promise<ListDetailsResult> {
+  async getCustomListItems(listId: string, page: number = 1): Promise<ListPageSummary> {
     return this.cache.getOrSet(
       `list:${listId}:${page}`,
-      () => this.client.list.details(Number(listId), { page }),
+      async () => summariseListPage(await this.client.list.details(Number(listId), { page })),
       this.listCacheTtl,
     );
   }

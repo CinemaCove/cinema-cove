@@ -5,11 +5,13 @@ import {
   Param,
   Redirect,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { QueryBus } from '@nestjs/cqrs';
 import { SkipThrottle } from '@nestjs/throttler';
 import { StremioThrottlerGuard } from '../../common/guards/throttler.guards';
+import { StremioCacheControlInterceptor } from '../../common/interceptors/cache-control.interceptor';
 import { StremioService } from './stremio.service';
 import { DiscoverFilters } from '../shared/infrastructure/tmdb/tmdb.service';
 import { AddonConfig } from './types/addon-config.interface';
@@ -70,6 +72,7 @@ export class StremioController {
   }
 
   @Get(':configId/manifest.json')
+  @UseInterceptors(StremioCacheControlInterceptor)
   async getManifest(@Param('configId') configId: string) {
     const config = await this.resolveConfig(configId);
     if (config.source === 'franchise-group') {
@@ -89,6 +92,7 @@ export class StremioController {
   }
 
   @Get(':configId/catalog/:type/:id.json')
+  @UseInterceptors(StremioCacheControlInterceptor)
   async getCatalog(
     @Param('configId') configId: string,
     @Param('type') stremioType: string,
@@ -135,6 +139,7 @@ export class StremioController {
   }
 
   @Get(':configId/catalog/:type/:id/:extras.json')
+  @UseInterceptors(StremioCacheControlInterceptor)
   async getCatalogWithExtras(
     @Param('configId') configId: string,
     @Param('type') stremioType: string,

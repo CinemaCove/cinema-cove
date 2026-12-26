@@ -31,7 +31,7 @@ export class MongoCacheService implements CacheService {
   async set(key: string, value: unknown, ttlMs?: number): Promise<void> {
     const expiresAt = ttlMs != null ? new Date(Date.now() + ttlMs) : null;
     await this.cacheModel
-      .findOneAndUpdate({ key }, { value, expiresAt }, { upsert: true })
+      .updateOne({ key }, { value, expiresAt }, { upsert: true })
       .exec();
   }
 }

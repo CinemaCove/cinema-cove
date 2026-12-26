@@ -30,6 +30,8 @@ import { AnnouncementsModule } from './modules/announcements/announcements.modul
       imports: [ConfigModule],
       useFactory: async (configService: ConfigService) => ({
         uri: configService.get<string>('DATABASE_URL'),
+        // Traffic to the database counts towards the host's bandwidth allowance.
+        compressors: ['zlib'],
       }),
       inject: [ConfigService],
     }),
